@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 700" role="img" aria-labelledby="t d">
+  <title id="t">Recurring chart workflow</title>
+  <desc id="d">Five steps: a Datawrapper template, a chart created from the template, data pulled from an S3 bucket, a review pass, and publication. The cycle repeats for each edition.</desc>
+  <style>
+    .box{fill:#fff;stroke:#1a1a1a;stroke-opacity:.18;stroke-width:1.5}
+    .hl{fill:#c9d82a;fill-opacity:.35;stroke:#1a1a1a;stroke-opacity:.35;stroke-width:1.5}
+    .n{font:600 15px "IBM Plex Mono",ui-monospace,monospace;fill:#1a1a1a;fill-opacity:.45;letter-spacing:.12em}
+    .h{font:700 26px Inter,system-ui,-apple-system,sans-serif;fill:#1a1a1a}
+    .s{font:400 18px Inter,system-ui,-apple-system,sans-serif;fill:#1a1a1a;fill-opacity:.62}
+    .a{stroke:#1a1a1a;stroke-opacity:.35;stroke-width:1.5;fill:none}
+    .loop{stroke:#1a1a1a;stroke-opacity:.25;stroke-width:1.5;fill:none;stroke-dasharray:5 6}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1a1a1a" fill-opacity=".45"/></marker></defs>
+  <g transform="translate(110 40)">
+    <rect class="box" width="520" height="92" rx="14"/>
+    <text class="n" x="28" y="36">01</text><text class="h" x="80" y="40">Template</text>
+    <text class="s" x="80" y="68">Chart type, styling and labels set once</text>
+    <path class="a" d="M260 92v30" marker-end="url(#ar)"/>
+    <g transform="translate(0 126)">
+      <rect class="box" width="520" height="92" rx="14"/>
+      <text class="n" x="28" y="36">02</text><text class="h" x="80" y="40">Create from template</text>
+      <text class="s" x="80" y="68">A new chart for each edition</text>
+      <path class="a" d="M260 92v30" marker-end="url(#ar)"/>
+    </g>
+    <g transform="translate(0 252)">
+      <rect class="box" width="520" height="92" rx="14"/>
+      <text class="n" x="28" y="36">03</text><text class="h" x="80" y="40">Data from S3</text>
+      <text class="s" x="80" y="68">The latest data pulled from an S3 bucket</text>
+      <path class="a" d="M260 92v30" marker-end="url(#ar)"/>
+    </g>
+    <g transform="translate(0 378)">
+      <rect class="hl" width="520" height="92" rx="14"/>
+      <text class="n" x="28" y="36">04</text><text class="h" x="80" y="40">Review</text>
+      <text class="s" x="80" y="68">Checked against the source before publishing</text>
+      <path class="a" d="M260 92v30" marker-end="url(#ar)"/>
+    </g>
+    <g transform="translate(0 504)">
+      <rect class="box" width="520" height="92" rx="14"/>
+      <text class="n" x="28" y="36">05</text><text class="h" x="80" y="40">Publish</text>
+      <text class="s" x="80" y="68">Then the cycle repeats next edition</text>
+    </g>
+    <path class="loop" d="M520 550h46a14 14 0 0 0 14-14V60a14 14 0 0 0-14-14h-40" marker-end="url(#ar)"/>
+  </g>
+</svg>

@@ -1,0 +1,526 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart design decisions, with prototypes</title><style>
+:root{--bg:#fff;--ink:#1a1a1a;--muted:#666;--line:#e3e3e3;--card:#fafafa;--red:#C2410C;--pink:#FED7AA;--dark:#7C2D12;--grid:#D4D4D4;--putty:#EFE9E1;--code:#f3f3f3;--us:#1a1a1a;--ok:#1d7a4b;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--ink:#f1f1f1;--muted:#a6a6a6;--line:#333;--card:#1e1e1e;--grid:#444;--putty:#3a3631;--code:#252525;--us:#f1f1f1;--pink:#c97a92;--dark:#e08a9c;--ok:#59c088;--warn:#e0b05a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Helvetica Neue",Arial,sans-serif}
+main{max-width:920px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.45rem;margin:56px 0 6px;padding-top:24px;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:0 0 4px}
+p{margin:8px 0}
+.lede{color:var(--muted);font-size:1.05rem;max-width:62ch}
+.note{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);padding:10px 14px;border-radius:6px;font-size:.92rem;margin:16px 0}
+table{display:block;overflow-x:auto;border-collapse:collapse;width:100%;font-size:.9rem;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tag{display:inline-block;font-size:.75rem;padding:1px 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.tag.rec{color:var(--ok);border-color:var(--ok)}.tag.no{color:var(--warn);border-color:var(--warn)}.tag.drop{color:var(--muted)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin:14px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+.card h3 span{font-weight:400;color:var(--muted)}
+.card p{font-size:.88rem;color:var(--muted);margin:4px 0 8px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:12px -apple-system,"Helvetica Neue",Arial,sans-serif;fill:var(--ink)}
+svg .mut{fill:var(--muted)}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+select,button{font:inherit;font-size:.95rem;padding:7px 12px;border:1px solid var(--muted);background:var(--bg);color:var(--ink);border-radius:99px;cursor:pointer}
+select:focus-visible,button:focus-visible{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(194,65,12,.25)}
+pre{position:relative;background:var(--code);border-radius:8px;padding:14px;overflow:auto;font:12.5px/1.5 Menlo,Consolas,monospace;margin:12px 0}
+pre button{position:absolute;top:8px;right:8px;font-size:.75rem;padding:2px 10px}
+.pal{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.pal div{width:116px;font-size:.78rem}.pal i{display:block;height:44px;border-radius:6px;border:1px solid var(--line);margin-bottom:4px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;margin:4px 0 6px}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>Chart design decisions, with prototypes</h1>
+<p class="lede">Nine small prototypes that show how a chart changes between a first draft and a version a reader can use. Each one has a working demo and the code idea behind it.</p>
+<div class="note"><b>Everything here is invented.</b> No client data, names, numbers or screenshots. The values are made up so the shapes make sense.</div>
+
+<h2>1. One comparison, four attempts</h2>
+<p>Show how one group's risk changes by period, next to an average. Grouped bars squash early values. Grids of squares are busy. A dumbbell is clean but plain. Overlaid houses let <b>area</b> carry the value, with the average as an outline.</p>
+<div class="controls"><label for="metro">Made-up metro:</label><select id="metro"></select></div>
+<div class="row" id="cmp"></div>
+
+
+
+
+
+
+
+
+<h3>Code idea: area follows the share</h3>
+<pre><button>Copy</button><code>// one peak for ALL metros, so sizes compare across the dropdown
+const peak = Math.max(...allShares);
+const width = (share) => maxWidth * Math.sqrt(share / peak);
+
+// a house with eaves that reach past the walls
+function housePath(cx, ground, w, eave = 0.09) {
+  const e = w * eave, wallH = w * 0.55, roofH = w * 0.4;
+  const eaves = ground - wallH, top = eaves - roofH;
+  return `M${cx - w/2},${ground} V${eaves} H${cx - w/2 - e}
+          L${cx},${top} L${cx + w/2 + e},${eaves}
+          H${cx + w/2} V${ground} Z`;
+}
+// group = filled house; Average = black outline drawn on the same ground line</code></pre>
+
+<h2>2. Bars that become houses</h2>
+<p>Bars can carry a shape that fits the subject. The roof peak sits at the value so the number still reads from the top. The roof keeps its size while the walls grow.</p>
+<div class="controls"><button id="replay">Replay the entrance</button><span style="color:var(--muted);font-size:.85rem">Invented values</span></div>
+<div class="row" id="scn"></div>
+
+
+
+
+
+
+<pre><button>Copy</button><code>const base = y(0), peak = y(value);
+const roof = Math.min(w * 0.4, (base - peak) * 0.6);   // fixed from the final height
+
+function draw(top) {                  // top = current roof peak
+  const eaves = Math.min(top + roof, base);
+  body.attr("d", `M${x},${base} V${eaves} H${x - eave}
+                  L${x + w/2},${top} L${x + w + eave},${eaves}
+                  H${x + w} V${base} Z`);
+}
+// grow from the ground; start only when scrolled into view
+const at = d3.interpolateNumber(base, peak);
+body.transition().delay(50 * i).duration(700).ease(d3.easeCubicOut)
+    .tween("rise", () => (t) => draw(at(t)));
+new IntersectionObserver(playOnce, { threshold: 0.35 }).observe(svg.node());</code></pre>
+
+<h2>3. A map of points against bars</h2>
+<p>Points on a map add place, not area, and clusters overlap. Bars on a shared baseline show the numbers faster. Choose the encoding the finding needs.</p>
+<div class="row" id="met"></div>
+
+
+
+<pre><button>Copy</button><code>// Same data, two encodings. The bar version:
+//  - one 0 to 30% scale for BOTH panels (lowest and highest 12), so bars compare fairly
+//  - a quiet reference line for the overall average, labeled, drawn over the bars
+//  - one highlight color for the group that matters (here "Group X")
+const x = d3.scaleLinear([0, 30], [0, plotWidth]);        // shared by both panels
+bars.attr("width", d => x(d.value)).attr("class", d => d.group === "X" ? "hi" : "other");
+refLine.attr("x1", x(average)).attr("x2", x(average));  // dashed, muted</code></pre>
+
+<h2>4. Reading a line without hunting for the legend</h2>
+<p>Hover, touch or use the arrow keys. A rule, a dot and a value appear on each line.</p>
+<div class="card"><div id="trendWrap"></div></div>
+
+
+
+<pre><button>Copy</button><code>// nearest month under the pointer, then a rule, a dot and a value per line
+svg.on("pointermove", (e) =&gt; {
+  const i = d3.bisectCenter(months, x.invert(d3.pointer(e)[0]));
+  rule.attr("x1", x(months[i])).attr("x2", x(months[i]));
+  series.forEach((s, k) =&gt; dot[k].attr("cx", x(months[i])).attr("cy", y(s[i])));
+});
+// keyboard: left and right arrows move i; focus stays on the chart
+// label halo: stroke the text white first, then fill it
+text.style("paint-order", "stroke").style("stroke", "#fff").style("stroke-width", 4);</code></pre>
+
+<h2>5. A bar entrance that starts when it is seen</h2>
+<div class="proto" id="proto-entrance">
+<h4>Entrance animation, and the label that arrives early</h4>
+<p>Bars grow when the chart scrolls into view. The invented values below let you toggle one detail to decide: the value label sits, the value label sits above the final bar height from the first frame, before the bar gets there. Try both and decide which you prefer.</p>
+<div class="controls"><button id="fReplay">Replay</button><label><input type="checkbox" id="fFollow"> Label rises with the bar</label></div>
+<div class="card"><svg id="fsvg" viewBox="0 0 640 300" role="img" aria-label="Invented bar chart with an entrance animation"></svg></div>
+<pre><button>Copy</button><code>// start when 35% of the chart is visible; same delay, length and ease for bars and labels
+const MOTION = { delay: (i) =&gt; 50 * i, duration: 700, ease: d3.easeCubicOut };
+bars.attr("height", 0).attr("y", base);
+new IntersectionObserver(([e], io) =&gt; {
+  if (!e.isIntersecting) return;
+  io.disconnect();
+  bars.transition().delay((d, i) =&gt; MOTION.delay(i)).duration(MOTION.duration).ease(MOTION.ease)
+      .attr("y", d =&gt; y(d.value)).attr("height", d =&gt; base - y(d.value));
+  labels.transition().delay((d, i) =&gt; MOTION.delay(i)).duration(MOTION.duration).ease(MOTION.ease)
+        .attr("y", d =&gt; y(d.value) - 6).style("opacity", 1);   // label follows the bar
+}, { threshold: 0.35 }).observe(svg.node());
+// reduced motion: skip the transition and draw the final state</code></pre>
+</div>
+<script>
+(function(){
+var V=[["Year 1",3.2],["Year 2",3.6],["Year 3",3.9],["Year 4",4.3]],RED="#C2410C",PINK="#FED7AA";
+var svg=document.getElementById("fsvg"),raf=0;
+function ease(t){return 1-Math.pow(1-t,3)}
+function draw(p,follow){var g=250,max=5,y=function(v){return g-200*v/max},bw=100,gap=(640-80-bw*4)/3,o="";
+ [0,1,2,3,4,5].forEach(function(t){o+='<line x1="40" x2="630" y1="'+y(t)+'" y2="'+y(t)+'" stroke="var(--grid)"/><text class="mut" x="34" y="'+(y(t)+4)+'" text-anchor="end">'+t+'</text>'});
+ V.forEach(function(d,i){var x=50+i*(bw+gap),full=g-y(d[1]),h=full*p[i],top=g-h,last=i==V.length-1;
+  o+='<rect x="'+x+'" y="'+top+'" width="'+bw+'" height="'+h+'" fill="'+(last?RED:PINK)+'"/>';
+  var ly=(follow?top:g-full)-7;o+='<text x="'+(x+bw/2)+'" y="'+ly+'" text-anchor="middle" style="opacity:'+(follow?Math.min(1,p[i]*1.4):1)+'">'+d[1]+'%</text>';
+  o+='<text class="mut" x="'+(x+bw/2)+'" y="'+(g+20)+'" text-anchor="middle">'+d[0]+'</text>'});
+ svg.innerHTML=o}
+function play(){cancelAnimationFrame(raf);var follow=document.getElementById("fFollow").checked,t0=performance.now();
+ if(matchMedia("(prefers-reduced-motion: reduce)").matches){draw(V.map(function(){return 1}),follow);return}
+ (function f(now){var p=V.map(function(_,i){return ease(Math.max(0,Math.min(1,(now-t0-i*50)/700)))});draw(p,follow);if(p[p.length-1]<1)raf=requestAnimationFrame(f)})(t0)}
+document.getElementById("fReplay").addEventListener("click",play);
+document.getElementById("fFollow").addEventListener("change",play);
+draw(V.map(function(){return 0}),false);
+if("IntersectionObserver" in window){var io=new IntersectionObserver(function(e){if(e.some(function(x){return x.isIntersecting})){io.disconnect();play()}},{threshold:.35});io.observe(svg)}else play();
+})();
+</script>
+
+
+<h2>6. Where labels go</h2>
+<div class="proto" id="proto-froth">
+<h4>Prototype: where the labels go</h4>
+<p>A legend above the chart makes the reader look back and forth. Text next to each line, plus one swoop callout for the single point worth a note, reads faster. Switch between the three on the same invented lines.</p>
+<div class="controls" role="radiogroup" aria-label="Label style">
+<label><input type="radio" name="lab" value="legend"> Legend above</label>
+<label><input type="radio" name="lab" value="direct" checked> Text next to the line</label>
+<label><input type="radio" name="lab" value="swoop"> Next to the line, plus a swoop callout</label></div>
+<div class="card"><div id="lg"></div><svg id="lsvg" viewBox="0 0 640 300" role="img" aria-label="Invented two-line chart"></svg></div>
+<pre><button>Copy</button><code>// Direct labels: put the name at the line's last point, white halo so it reads over gridlines
+text.attr("x", x(last) + 8).attr("y", y(lastValue)).attr("dominant-baseline", "middle")
+    .style("paint-order", "stroke").style("stroke", "#fff").style("stroke-width", 4);
+
+// Swoop: a quadratic curve from the label to the mark, bent sideways by a share of the distance.
+// The sign of `bend` picks which side the curve bows to, so labels on either side can mirror.
+function swoop(from, to, bend = 0.25) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const mid = { x: from.x + dx / 2, y: from.y + dy / 2 };
+  const ctrl = { x: mid.x - dy * bend, y: mid.y + dx * bend };   // perpendicular offset
+  return `M${from.x},${from.y} Q${ctrl.x},${ctrl.y} ${to.x},${to.y}`;
+}
+// verify: the curve must not cross the shape it points at; check at the narrowest width</code></pre>
+</div>
+<script>
+(function(){
+var N=60,A=[],B=[];for(var i=0;i<N;i++){A.push(40+22*Math.sin(i/9)+i*.35);B.push(30+14*Math.sin(i/7+1)+i*.1)}
+var W=640,H=300,L=40,R=130,T=24,Bm=30,x=function(i){return L+(W-L-R)*i/(N-1)},y=function(v){return T+(H-T-Bm)*(1-(v-10)/70)};
+function path(S){return S.map(function(v,i){return (i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)}).join("")}
+var svg=document.getElementById("lsvg"),lg=document.getElementById("lg");
+var RED="#C2410C",DK="#7C2D12",halo='style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"';
+function swoop(f,t,b){var dx=t.x-f.x,dy=t.y-f.y,m={x:f.x+dx/2,y:f.y+dy/2},c={x:m.x-dy*b,y:m.y+dx*b};return "M"+f.x+","+f.y+" Q"+c.x+","+c.y+" "+t.x+","+t.y}
+function draw(mode){var o="";[10,30,50,70].forEach(function(t){o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(t)+'" y2="'+y(t)+'" stroke="var(--grid)"/><text class="mut" x="'+(L-6)+'" y="'+(y(t)+4)+'" text-anchor="end">'+t+'</text>'});
+ o+='<path d="'+path(B)+'" fill="none" stroke="'+DK+'" stroke-width="2.5"/><path d="'+path(A)+'" fill="none" stroke="'+RED+'" stroke-width="2.5"/>';
+ lg.innerHTML=mode==="legend"?'<div class="legend"><span><b style="background:'+RED+'"></b>Series A</span><span><b style="background:'+DK+'"></b>Series B</span></div>':'';
+ if(mode!=="legend"){o+='<text x="'+(x(N-1)+8)+'" y="'+y(A[N-1])+'" dominant-baseline="middle" fill="'+RED+'" '+halo+' style="fill:'+RED+';paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:600">Series A</text><text x="'+(x(N-1)+8)+'" y="'+y(B[N-1])+'" dominant-baseline="middle" style="fill:'+DK+';paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-weight:600">Series B</text>'}
+ if(mode==="swoop"){var pk=A.indexOf(Math.max.apply(null,A.slice(0,45)));var P={x:x(pk),y:y(A[pk])},F={x:x(pk)-110,y:T+8};
+  o+='<path d="'+swoop({x:F.x+20,y:F.y+6},{x:P.x-4,y:P.y-4},-.2)+'" fill="none" stroke="var(--ink)" stroke-width="1.2"/><circle cx="'+P.x+'" cy="'+P.y+'" r="3.5" fill="var(--ink)"/><text x="'+F.x+'" y="'+F.y+'" text-anchor="end" style="font-size:12px">Highest point (invented)</text>'}
+ svg.innerHTML=o}
+document.querySelectorAll('input[name=lab]').forEach(function(r){r.addEventListener("change",function(){draw(r.value)})});draw("direct");
+})();
+</script>
+
+
+<h2>7. A journey along a line</h2>
+<div class="proto" id="proto-journey">
+<h4>A marker that rides a line, and the ordering decision</h4>
+<p>A schematic line, invented stops and invented numbers. It has three parts: a progress bar of stops, a card for the current stop, and a marker on the map. The switch below reproduces a UX decision: <b>north to south</b> (chosen, rank shown) against <b>start at #1</b> (considered, the train zigzags).</p>
+<div class="controls" role="group" aria-label="Journey prototype controls">
+<button id="cPlay">Play journey</button><button id="cBack" aria-label="Previous stop">Back</button><button id="cNext" aria-label="Next stop">Next</button>
+<label><input type="radio" name="cord" value="geo" checked> North to south (chosen)</label>
+<label><input type="radio" name="cord" value="rank"> Start at #1 (considered)</label>
+<label><input type="checkbox" id="cStag" checked> Stagger crowded labels</label></div>
+<div class="card"><svg id="csvg" viewBox="0 0 640 400" role="img" aria-label="Invented train line with a progress bar"></svg>
+<div id="ccard" aria-live="polite" style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:.95rem"></div></div>
+<pre><button>Copy</button><code>// The train rides the real SVG path: stations sit at distances along it
+const len = path.getTotalLength();
+const at = (d) =&gt; path.getPointAtLength(d);          // {x, y} for the train and the labels
+
+// Tween the train's distance along the path, so it never cuts corners
+function moveTo(targetLen, ms = 900) {
+  const from = current, t0 = performance.now();
+  (function frame(now) {
+    const t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3);   // ease-out
+    current = from + (targetLen - from) * e;
+    const p = at(current); train.setAttribute("transform", `translate(${p.x},${p.y})`);
+    if (t &lt; 1) requestAnimationFrame(frame);
+  })(t0);
+}
+
+// Order is data: chosen = geographic order with the rank shown; considered = sort by rank
+const order = mode === "rank" ? [...stops].sort((a, b) =&gt; a.rank - b.rank) : stops;
+
+// Crowded labels: alternate sides when neighbours sit closer than one line of text
+label.attr("text-anchor", i % 2 ? "start" : "end").attr("dx", i % 2 ? 10 : -10);
+
+// The card is an aria-live region, so Back/Next/Play are announced without moving focus
+card.setAttribute("aria-live", "polite");
+// Play respects reduced motion: step without the tween</code></pre>
+</div>
+<script>
+(function(){
+var NS="http://www.w3.org/2000/svg",svg=document.getElementById("csvg"),card=document.getElementById("ccard");
+var D="M90,30 L90,120 L150,175 L150,235 L260,270 L430,270 L520,330 L560,370";
+var STOPS=[["Stop A",0,5,"$410K",31],["Stop B",.13,3,"$365K",44],["Stop C",.2,7,"$290K",22],["Stop D",.27,1,"$520K",58],["Stop E",.52,4,"$440K",36,"b"],["Stop F",.78,2,"$480K",49,"b"],["Stop G",1,6,"$330K",27]];
+var step=0,cur=0,timer=0,raf=0,mode="geo",still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+svg.innerHTML='<path id="cpath" d="'+D+'" fill="none" stroke="#C2410C" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><g id="cstops"></g><g id="cbar"></g><g id="ctrain"><rect x="-14" y="-8" width="28" height="16" rx="4" fill="#7C2D12" stroke="var(--bg)" stroke-width="2"/><rect x="-10" y="-4" width="6" height="6" fill="#fff"/><rect x="-2" y="-4" width="6" height="6" fill="#fff"/><rect x="6" y="-4" width="5" height="6" fill="#fff"/></g>';
+var path=svg.querySelector("#cpath"),L=path.getTotalLength(),stopsG=svg.querySelector("#cstops"),bar=svg.querySelector("#cbar"),train=svg.querySelector("#ctrain");
+function order(){return mode==="rank"?STOPS.slice().sort(function(a,b){return a[2]-b[2]}):STOPS}
+function drawStops(){var stag=document.getElementById("cStag").checked,o="";
+ STOPS.forEach(function(s,i){var p=path.getPointAtLength(s[1]*L),right=stag?i%2===0:true,below=s[5]==="b"&&stag;
+  o+='<circle cx="'+p.x+'" cy="'+p.y+'" r="6" fill="var(--bg)" stroke="#7C2D12" stroke-width="3"/><text x="'+(below?p.x:p.x+(right?14:-14))+'" y="'+(below?p.y+24:p.y+4)+'" text-anchor="'+(below?"middle":(right?"start":"end"))+'" style="font-size:12px">'+s[0]+' <tspan class="mut">#'+s[2]+'</tspan></text>'});
+ stopsG.innerHTML=o;
+ var ord=order(),b="";b+='<line x1="40" x2="600" y1="385" y2="385" stroke="var(--grid)" stroke-width="3"/>';
+ ord.forEach(function(s,i){var x=40+560*i/(ord.length-1);b+='<circle cx="'+x+'" cy="385" r="'+(i===step?7:4.5)+'" fill="'+(i<=step?"#C2410C":"var(--bg)")+'" stroke="#7C2D12" stroke-width="2"/>'});
+ bar.innerHTML=b}
+function show(){var s=order()[step];card.innerHTML='<b>'+s[0]+'</b> &nbsp; Rank #'+s[2]+' of 7 &nbsp; Median sale price '+s[3]+' &nbsp; Sold above list '+s[4]+'% <span class="mut" style="color:var(--muted)">(invented)</span>';drawStops()}
+function moveTo(target){cancelAnimationFrame(raf);var from=cur,t0=performance.now();
+ if(still){cur=target;place();return}
+ (function f(now){var t=Math.min(1,(now-t0)/900),e=1-Math.pow(1-t,3);cur=from+(target-from)*e;place();if(t<1)raf=requestAnimationFrame(f)})(t0)}
+function place(){var p=path.getPointAtLength(cur);train.setAttribute("transform","translate("+p.x+","+p.y+")")}
+function go(i){step=Math.max(0,Math.min(STOPS.length-1,i));moveTo(order()[step][1]*L);show()}
+document.getElementById("cNext").addEventListener("click",function(){go(step+1)});
+document.getElementById("cBack").addEventListener("click",function(){go(step-1)});
+var pb=document.getElementById("cPlay");
+pb.addEventListener("click",function(){if(timer){clearInterval(timer);timer=0;pb.textContent="Play journey";return}
+ pb.textContent="Pause";if(step>=STOPS.length-1)go(0);timer=setInterval(function(){if(step>=STOPS.length-1){clearInterval(timer);timer=0;pb.textContent="Play journey";return}go(step+1)},1500)});
+document.querySelectorAll("input[name=cord]").forEach(function(r){r.addEventListener("change",function(){mode=r.value;go(0);cur=order()[0][1]*L;place()})});
+document.getElementById("cStag").addEventListener("change",drawStops);
+cur=0;place();show();
+})();
+</script>
+
+
+<h2>8. Taking the chrome off a chart</h2>
+<div class="proto" id="proto-wp">
+<h4>Four things that separate a first draft from a finished chart</h4>
+<p>Same invented numbers, two groups, a total split between two parties. Turn the four switches on one at a time. <b>form follows the claim</b>, <b>one color family</b>, <b>the chrome is gone</b>, and <b>the chart says what it means in a sentence</b>. All values are invented.</p>
+<div class="controls"><label><input type="checkbox" class="wp" id="wForm"> 1. Form follows the claim</label><label><input type="checkbox" class="wp" id="wCol"> 2. One color family</label><label><input type="checkbox" class="wp" id="wChrome"> 3. Remove the chrome</label><label><input type="checkbox" class="wp" id="wWords"> 4. Say it in words</label><button id="wAll">All on</button><button id="wNone">All off</button></div>
+<div class="card" style="padding:0;overflow:hidden"><svg id="wsvg" viewBox="0 0 640 400" role="img" aria-label="Invented chart, before and after"></svg></div>
+<pre><button>Copy</button><code>// 1. Form: put the quantity the claim is about on a shared axis, as a length.
+//    Stacked columns make "total" a height you must add up; a row per group lets the eye compare lengths.
+const x = d3.scaleLinear([0, 320], [left, right]);
+rows.forEach((d, i) =&gt; {
+  seg(x(0), x(d.partyA), "partyA");                 // partyA gain
+  seg(x(d.partyA), x(d.partyA + d.partyB), "partyB"); // partyB gain, continues the same line
+});
+
+// 2. Color: one hue family; color means a role (partyA, partyB), not a category count
+const palette = { partyA: "#7C2D12", partyB: "#C2410C", reference: "#1a1a1a" };
+
+// 3. Chrome: no panel fill, light solid gridlines, horizontal unit label above the axis,
+//    one notes-plus-source block. Dotted lines and a rotated axis title are the "before".
+
+// 4. Words: the headline states the finding in a sentence; the subtitle names the unit.
+title.text("A better match triples the total gain");   // before: "Total Surplus By Match Quality"</code></pre>
+</div>
+<script>
+(function(){
+var svg=document.getElementById("wsvg"),C={form:wForm,col:wCol,chrome:wChrome,words:wWords};
+var LOW={s:60,b:40},HIGH={s:170,b:130};
+function draw(){var f=C.form.checked,one=C.col.checked,ch=C.chrome.checked,wd=C.words.checked;
+ var partyA=one?"#7C2D12":"#1d5f8c",partyB=one?"#C2410C":"#C2410C",ref=one?"#1a1a1a":"#d4a017";
+ var panel=ch?"var(--bg)":"#e6e6e6",grid=ch?"var(--grid)":"#9a9a9a",dash=ch?"":' stroke-dasharray="1 3"';
+ var o='<rect width="640" height="400" fill="'+panel+'"/>';
+ var title=wd?"A better match triples the total gain":"Total Surplus By Match Quality",sub=wd?"Gain split between two parties, $ thousands (invented)":"";
+ o+='<text x="24" y="34" style="font-size:'+(wd?20:15)+'px;font-weight:'+(wd?600:700)+';fill:'+(wd?"var(--ink)":"#1d5f8c")+'">'+title+'</text>';
+ if(sub)o+='<text x="24" y="56" class="mut" style="font-size:13px">'+sub+'</text>';
+ if(!f){var g=300,y=function(v){return g-v*0.8};
+  [0,100,200,300].forEach(function(t){o+='<line x1="90" x2="600" y1="'+y(t)+'" y2="'+y(t)+'" stroke="'+grid+'"'+dash+'/><text class="mut" x="82" y="'+(y(t)+4)+'" text-anchor="end">'+t+'</text>'});
+  if(!ch)o+='<text transform="translate(34,190) rotate(-90)" text-anchor="middle" class="mut">Total surplus ($K)</text>';else o+='<text x="90" y="'+(wd?78:62)+'" class="mut">$ thousands</text>';
+  [[LOW,"Low match",190],[HIGH,"High match",400]].forEach(function(d){var x=d[2],v=d[0],sh=v.s*.8,bh=v.b*.8;
+   o+='<rect x="'+x+'" y="'+(g-sh)+'" width="110" height="'+sh+'" fill="'+partyA+'"/><rect x="'+x+'" y="'+(g-sh-bh)+'" width="110" height="'+bh+'" fill="'+partyB+'"/>';
+   o+='<text x="'+(x+55)+'" y="'+(g-sh/2+4)+'" text-anchor="middle" style="fill:#fff">Party A '+v.s+'</text><text x="'+(x+55)+'" y="'+(g-sh-bh/2+4)+'" text-anchor="middle" style="fill:#fff">Party B '+v.b+'</text><text x="'+(x+55)+'" y="'+(g+22)+'" text-anchor="middle">'+d[1]+'</text>'});
+  o+='<line x1="90" x2="600" y1="'+y(100)+'" y2="'+y(100)+'" stroke="'+ref+'" stroke-width="2"/>'}
+ else{var X=function(v){return 150+v*1.45},top=wd?96:80;
+  [0,100,200,300].forEach(function(t){o+='<line x1="'+X(t)+'" x2="'+X(t)+'" y1="'+(top-6)+'" y2="'+(top+210)+'" stroke="'+grid+'"'+dash+'/><text class="mut" x="'+X(t)+'" y="'+(top+228)+'" text-anchor="middle">'+(t?"$"+t+"K":"0")+'</text>'});
+  if(!ch)o+='<text transform="translate(34,190) rotate(-90)" text-anchor="middle" class="mut">Match quality</text>';
+  [[LOW,"Low match",top+30],[HIGH,"High match",top+130]].forEach(function(d){var v=d[0],y=d[2];
+   o+='<text x="'+(ch?24:60)+'" y="'+(y+4)+'" style="font-size:13px">'+d[1]+'</text><line x1="'+X(0)+'" x2="'+X(v.s+v.b)+'" y1="'+y+'" y2="'+y+'" stroke="'+partyA+'" stroke-width="3"/>';
+   o+='<line x1="'+X(v.s)+'" x2="'+X(v.s+v.b)+'" y1="'+y+'" y2="'+y+'" stroke="'+partyB+'" stroke-width="9"/><line x1="'+X(0)+'" x2="'+X(v.s)+'" y1="'+y+'" y2="'+y+'" stroke="'+partyA+'" stroke-width="9"/>';
+   o+='<circle cx="'+X(v.s+v.b)+'" cy="'+y+'" r="6" fill="var(--bg)" stroke="'+(one?"#1a1a1a":partyB)+'" stroke-width="2"/><text x="'+(X(v.s+v.b)+12)+'" y="'+(y+4)+'">+$'+(v.s+v.b)+'K</text>'+
+   '<text x="'+X(v.s/2)+'" y="'+(y+26)+'" text-anchor="middle" class="mut">party A $'+v.s+'K</text><text x="'+X(v.s+v.b/2)+'" y="'+(y+26)+'" text-anchor="middle" class="mut">party B $'+v.b+'K</text>'});
+  o+='<line x1="'+X(100)+'" x2="'+X(100)+'" y1="'+(top-6)+'" y2="'+(top+210)+'" stroke="'+ref+'" stroke-width="1.5" stroke-dasharray="4 3"/>'}
+ if(ch){o+='<text x="24" y="380" class="mut" style="font-size:11px">Source: invented data for this prototype.</text>'}
+ else{o+='<text x="24" y="366" class="mut" style="font-size:10px">Notes: Estimates come from a model of matches between partyBs and partyAs. Values are invented for this prototype.</text><text x="24" y="380" class="mut" style="font-size:10px">Source: invented. Gains are measured relative to the partyA\'s reference price.</text><text x="24" y="394" class="mut" style="font-size:10px">Charting tool credit.</text><rect x="552" y="372" width="70" height="20" fill="#bbb"/><text x="587" y="386" text-anchor="middle" style="font-size:10px;fill:#333">[logo]</text>'}
+ svg.innerHTML=o}
+document.querySelectorAll("input.wp").forEach(function(c){c.addEventListener("change",draw)});
+wAll.addEventListener("click",function(){document.querySelectorAll("input.wp").forEach(function(c){c.checked=true});draw()});
+wNone.addEventListener("click",function(){document.querySelectorAll("input.wp").forEach(function(c){c.checked=false});draw()});
+draw();
+})();
+</script>
+
+
+<h2>9. One field in, a table out</h2>
+<div class="proto" id="proto-auto">
+<h4>Prototype: one field in, a table out</h4>
+<p>What an author sees: one field, the period. A blank period shows the newest data. The table is built from a data file. Here the "file" is a few invented rows pasted into the page, so nothing is fetched.</p>
+<div class="controls"><label for="aper">Period:</label><select id="aper"><option value="">(blank, newest)</option><option>Period 1</option><option>Period 2</option><option>Period 3</option></select><code id="asc"></code></div>
+<div class="card"><div style="overflow-x:auto"><table id="atbl"></table></div></div>
+<pre><button>Copy</button><code>// a shortcode, or any other tag, with one parameter
+[sc name="report-table" period="Period 3"]
+
+// The embed behind it fetches one file and draws one table (invented example of the shape)
+const text = await fetch("https://example.com/public/weekly_report.csv").then(r =&gt; r.text());
+const rows = parseCsv(text).filter(r =&gt; !period || r.period === period);
+const latest = period || max(rows.map(r =&gt; r.period));        // blank = newest
+table.render(rows.filter(r =&gt; r.period === latest));</code></pre>
+<h5>Iframe pages: the two shortcodes</h5>
+<p>For larger custom pages, one shortcode embeds each chart and one listener (once per post) resizes the frames. The chart page posts its height; the listener matches the sender to its iframe.</p>
+<pre><button>Copy</button><code>&lt;!-- viz-frame: one per chart --&gt;
+&lt;iframe src="%%base%%/%%chart%%.html" title="%%title%%" data-viz-frame scrolling="no"
+        style="width:100%;height:640px;border:0;overflow:hidden;" loading="lazy"&gt;&lt;/iframe&gt;
+
+&lt;!-- viz-resize: once per post --&gt;
+&lt;script&gt;
+addEventListener('message', function (e) {
+  var d = e.data;
+  if (!d || d.type !== 'viz-height' || typeof d.height !== 'number') return;
+  if (!(d.height &gt; 0) || d.height &gt; 5000) return;
+  document.querySelectorAll('iframe[data-viz-frame]').forEach(function (f) {
+    if (f.contentWindow === e.source) f.style.height = d.height + 'px';
+  });
+});
+&lt;/script&gt;
+
+// inside the chart page: report height whenever it changes
+new ResizeObserver(() =&gt; parent.postMessage({ type: "viz-height", id, height: root.scrollHeight }, "*")).observe(root);</code></pre>
+</div>
+<script>
+(function(){
+var CSV="period,metro,median_price,change\nPeriod 1,Metro A,410,2.1\nPeriod 1,Metro B,365,-0.8\nPeriod 1,Metro C,520,4.4\nPeriod 2,Metro A,415,2.6\nPeriod 2,Metro B,362,-1.1\nPeriod 2,Metro C,531,5.0\nPeriod 3,Metro A,418,3.0\nPeriod 3,Metro B,360,-1.5\nPeriod 3,Metro C,540,5.6";
+var rows=CSV.split("\n").slice(1).map(function(l){var c=l.split(",");return{period:c[0],metro:c[1],price:+c[2],change:+c[3]}});
+var sel=document.getElementById("aper"),tb=document.getElementById("atbl"),sc=document.getElementById("asc");
+function render(){var per=sel.value,names=[...new Set(rows.map(function(r){return r.period}))],latest=per||names[names.length-1];
+ sc.textContent='[sc name="report-table" period="'+per+'"]';
+ tb.innerHTML="<tr><th>Metro</th><th>Median value ($K)</th><th>Change vs last year</th></tr>"+rows.filter(function(r){return r.period===latest}).map(function(r){return "<tr><td>"+r.metro+"</td><td>"+r.price+"</td><td style=\"color:"+(r.change<0?"#7C2D12":"inherit")+"\">"+(r.change>0?"+":"")+r.change+"%</td></tr>"}).join("")+"<caption style=\"caption-side:bottom;text-align:left;color:var(--muted);font-size:.8rem;padding-top:6px\">Showing: "+latest+" (invented data)</caption>"}
+sel.addEventListener("change",render);render();
+})();
+</script>
+
+
+<h2>Working with AI on charts</h2>
+<ul>
+<li><b>Sketch first.</b> Draw the idea on paper before looking at AI options, so you are choosing, not reacting.</li>
+<li><b>Write the point in one sentence.</b> If it does not fit in a sentence, the chart is not ready.</li>
+<li><b>Let AI explore, then cut.</b> It is fast at trying many forms. Deciding which form says the point is the human part.</li>
+<li><b>Expect the last 10% to be yours.</b> Information hierarchy, label collisions and what to leave out need a person's eye.</li>
+<li><b>Verify the source.</b> Check where the numbers came from before you trust a draft that looks right.</li>
+<li><b>Never automate sign-off.</b> Someone must own what a reader sees.</li>
+</ul>
+</main><script>
+(function(){
+var RED="#C2410C",PINK="#FED7AA",DARK="#7C2D12";
+var cs=getComputedStyle(document.documentElement);
+function css(n){return cs.getPropertyValue(n).trim()}
+var COH=["Period 1","Period 2","Period 3"];
+var US=[3,12,30];
+var METROS={"Metro A":[2,41,66],"Metro B":[1.5,11,26],"Metro C":[4,24,50],"Metro D":[1,7,15],"Metro E":[3,17,34]};
+var PEAK=66;
+var sel=document.getElementById("metro");
+Object.keys(METROS).forEach(function(k){var o=document.createElement("option");o.textContent=k;sel.appendChild(o)});
+function card(title,sub,svg){return '<div class="card"><h3>'+title+'</h3><p>'+sub+'</p>'+svg+'</div>'}
+function fmt(v){return (Math.round(v*10)/10)+"%"}
+function housePath(cx,g,w,eave){eave=eave===undefined?.09:eave;var e=w*eave,wh=w*.55,rh=w*.4,ev=g-wh,top=ev-rh;return "M"+(cx-w/2)+","+g+"V"+ev+"H"+(cx-w/2-e)+"L"+cx+","+top+"L"+(cx+w/2+e)+","+ev+"H"+(cx+w/2)+"V"+g+"Z"}
+
+function v1(m){var W=640,H=250,g=200,s=g/80,out='<svg viewBox="0 0 '+W+' '+(H+20)+'" role="img" aria-label="Grouped bars, scale to 80 percent">';
+ [0,20,40,60,80].forEach(function(t){var y=g-t*s;out+='<line x1="40" x2="620" y1="'+y+'" y2="'+y+'" stroke="'+css("--grid")+'"/><text class="mut" x="34" y="'+(y+4)+'" text-anchor="end">'+t+'</text>'});
+ COH.forEach(function(c,i){var cx=40+(580/3)*(i+.5);
+  out+='<rect x="'+(cx-34)+'" y="'+(g-m[i]*s)+'" width="30" height="'+(m[i]*s)+'" fill="'+RED+'"/><rect x="'+(cx+4)+'" y="'+(g-US[i]*s)+'" width="30" height="'+(US[i]*s)+'" fill="'+PINK+'"/>';
+  out+='<text x="'+(cx-19)+'" y="'+(g-m[i]*s-5)+'" text-anchor="middle">'+fmt(m[i])+'</text><text x="'+(cx+19)+'" y="'+(g-US[i]*s-5)+'" text-anchor="middle" class="mut">'+fmt(US[i])+'</text>';
+  out+='<text x="'+cx+'" y="'+(g+22)+'" text-anchor="middle" class="mut">'+c+'</text>'});
+ return out+'</svg>'}
+
+function v2(m){var out='<svg viewBox="0 0 640 250" role="img" aria-label="Three grids of 100 squares">',cell=15,gap=2;
+ COH.forEach(function(c,i){var x0=30+i*205,y0=20,n=Math.round(m[i]),u=Math.round(US[i]);
+  for(var k=0;k<100;k++){var r=Math.floor(k/10),col=k%10,y=y0+(9-r)*(cell+gap),x=x0+col*(cell+gap);out+='<rect x="'+x+'" y="'+y+'" width="'+cell+'" height="'+cell+'" fill="'+(k<n?RED:css("--putty"))+'"/>'}
+  var ly=y0+(10-u/10)*(cell+gap)-gap/2;out+='<line x1="'+(x0-4)+'" x2="'+(x0+10*(cell+gap)+2)+'" y1="'+ly+'" y2="'+ly+'" stroke="'+css("--us")+'" stroke-width="2"/>';
+  out+='<text x="'+(x0+85)+'" y="'+(y0+10*(cell+gap)+18)+'" text-anchor="middle" class="mut">'+c+'</text><text x="'+(x0+85)+'" y="'+(y0+10*(cell+gap)+36)+'" text-anchor="middle">'+n+' in 100</text>'});
+ return out+'</svg>'}
+
+function v3(m){var out='<svg viewBox="0 0 640 230" role="img" aria-label="Dumbbell">',x0=170,sc=440/80;
+ [0,20,40,60,80].forEach(function(t){out+='<line x1="'+(x0+t*sc)+'" x2="'+(x0+t*sc)+'" y1="20" y2="180" stroke="'+css("--grid")+'"/><text class="mut" x="'+(x0+t*sc)+'" y="200" text-anchor="middle">'+t+'%</text>'});
+ COH.forEach(function(c,i){var y=55+i*55,a=x0+US[i]*sc,b=x0+m[i]*sc;
+  out+='<text x="10" y="'+(y+4)+'">'+c+'</text><line x1="'+a+'" x2="'+b+'" y1="'+y+'" y2="'+y+'" stroke="'+css("--muted")+'" stroke-width="2"/>';
+  out+='<circle cx="'+a+'" cy="'+y+'" r="8" fill="#888" fill-opacity=".85"/><circle cx="'+b+'" cy="'+y+'" r="8" fill="'+RED+'" fill-opacity=".85"/>';
+  out+='<text x="'+b+'" y="'+(y-14)+'" text-anchor="middle" fill="'+RED+'" style="fill:'+RED+'">'+fmt(m[i])+'</text><text x="'+a+'" y="'+(y+26)+'" text-anchor="middle" class="mut">'+fmt(US[i])+'</text>'});
+ return out+'</svg>'}
+
+function v4(m){var W=640,col=W/3,maxW=col*.88,eave=.09,g=170,out='<svg viewBox="0 0 '+W+' 262" role="img" aria-label="Overlaid houses">';
+ var size=function(s){return maxW/(1+2*eave)*Math.sqrt(s/PEAK)};
+ COH.forEach(function(c,i){var cx=col*i+col/2;
+  out+='<line x1="'+(cx-col*.46)+'" x2="'+(cx+col*.46)+'" y1="'+g+'" y2="'+g+'" stroke="'+css("--grid")+'"/>';
+  out+='<path d="'+housePath(cx,g,size(m[i]),eave)+'" fill="'+RED+'" fill-opacity=".9"/>';
+  out+='<path d="'+housePath(cx,g,size(US[i]),eave)+'" fill="none" stroke="'+css("--us")+'" stroke-width="2"/>';
+  out+='<text x="'+cx+'" y="'+(g+20)+'" text-anchor="middle" class="mut">'+c+'</text>';
+  out+='<text x="'+cx+'" y="'+(g+46)+'" text-anchor="middle" style="fill:'+RED+';font-weight:600;font-size:16px">'+fmt(m[i])+'</text><text x="'+cx+'" y="'+(g+68)+'" text-anchor="middle" style="font-size:13px">'+fmt(US[i])+'</text>'});
+ return out+'</svg>'}
+
+var cmp=document.getElementById("cmp");
+function drawCmp(){var m=METROS[sel.value];
+ cmp.innerHTML=card("1. Grouped bars",'<span class="tag drop">dropped</span> Early bars become slivers on a 0 to 80 scale.',v1(m))+
+ card("2. 100 squares",'<span class="tag drop">dropped</span> Line marks the average count. Too complicated.',v2(m))+
+ card("3. Dumbbell",'<span class="tag drop">replaced</span> Gap between dots is the message.',v3(m))+
+ card("4. Overlaid houses",'<span class="tag rec">current</span> Orange = group, outline = average, area = share.',v4(m))}
+sel.addEventListener("change",drawCmp);drawCmp();
+
+/* scenarios */
+var SC=[["Today",8],["-1%",9],["-3%",11],["-5%",14],["-10%",20],["-15%",26],["-20%",32]];
+function ease(t){return 1-Math.pow(1-t,3)}
+function scn(kind,prog){var W=640,H=300,g=250,top=30,max=40,y=function(v){return g-(g-top)*v/max};
+ var out='<svg viewBox="0 0 '+W+' 290" role="img" aria-label="Scenario bars, '+kind+'"><defs>';
+ var bw=58,gap=(W-60-bw*SC.length)/(SC.length-1);
+ SC.forEach(function(d,i){var x=50+i*(bw+gap),h=(g-y(d[1]))*prog[i];
+  out+='<clipPath id="'+kind+i+'"><rect x="'+(x-8)+'" y="'+(g-h)+'" width="'+(bw+16)+'" height="'+(h+1)+'"/></clipPath>'});
+ out+='</defs>';
+ [0,10,20,30,40].forEach(function(t){out+='<line x1="40" x2="630" y1="'+y(t)+'" y2="'+y(t)+'" stroke="'+css("--grid")+'"/><text class="mut" x="34" y="'+(y(t)+4)+'" text-anchor="end">'+t+'</text>'});
+ out+='<line x1="40" x2="630" y1="'+y(20)+'" y2="'+y(20)+'" stroke="'+css("--ink")+'" stroke-dasharray="4 3"/>';
+ SC.forEach(function(d,i){var x=50+i*(bw+gap),p=prog[i],full=g-y(d[1]),h=full*p,col=i==0?RED:PINK,t=g-h;
+  if(kind==="plain"){out+='<rect x="'+x+'" y="'+t+'" width="'+bw+'" height="'+h+'" fill="'+col+'"/>'}
+  else if(kind==="coins"){out+='<g clip-path="url(#coins'+i+')"><rect x="'+x+'" y="'+(g-full)+'" width="'+bw+'" height="'+full+'" fill="'+col+'" fill-opacity=".25"/>';
+   for(var yy=g-7;yy>g-full-8;yy-=9){out+='<ellipse cx="'+(x+bw/2)+'" cy="'+yy+'" rx="'+(bw/2-3)+'" ry="6" fill="'+col+'" stroke="'+css("--bg")+'" stroke-width="1.5"/>'}out+='</g>'}
+  else{var eave=bw*.09,roof=Math.min(bw*.4,full*.6),ev=Math.min(t+roof,g);
+   out+='<g clip-path="url(#houses'+i+')"><path d="M'+x+','+g+'V'+ev+'H'+(x-eave)+'L'+(x+bw/2)+','+t+'L'+(x+bw+eave)+','+ev+'H'+(x+bw)+'V'+g+'Z" fill="'+col+'"/></g>'}
+  out+='<text x="'+(x+bw/2)+'" y="'+(t-6)+'" text-anchor="middle" style="opacity:'+Math.min(1,p*1.3)+'">'+d[1]+'%</text><text class="mut" x="'+(x+bw/2)+'" y="'+(g+20)+'" text-anchor="middle">'+d[0]+'</text>'});
+ out+='<text x="46" y="'+(y(20)-5)+'" style="font-size:11px">1 in 5 owners</text>';
+ return out+'</svg>'}
+var scnEl=document.getElementById("scn"),raf=0;
+function scnDraw(p){scnEl.innerHTML=card("Plain bars",'<span class="tag drop">first</span>',scn("plain",p))+card("Coin stacks",'<span class="tag drop">tried</span> Reason for dropping not recorded.',scn("coins",p))+card("House bars",'<span class="tag rec">current</span> Roof peak sits at the value.',scn("houses",p))}
+function play(){cancelAnimationFrame(raf);var t0=performance.now(),still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(still){scnDraw(SC.map(function(){return 1}));return}
+ (function f(now){var p=SC.map(function(_,i){return ease(Math.max(0,Math.min(1,(now-t0-i*50)/700)))});scnDraw(p);if(p[p.length-1]<1)raf=requestAnimationFrame(f)})(t0)}
+document.getElementById("replay").addEventListener("click",play);
+scnDraw(SC.map(function(){return 0}));
+if("IntersectionObserver" in window){var io=new IntersectionObserver(function(e){if(e.some(function(x){return x.isIntersecting})){io.disconnect();play()}},{threshold:.35});io.observe(scnEl)}else play();
+
+/* metros */
+var NAMES=[];for(var i=1;i<=12;i++)NAMES.push("Metro "+String.fromCharCode(64+i));
+var VAL=[24,22.5,20,18,17,16.5,15.5,15,14,13.5,13,12.5],GRP=["X","X","o","X","o","o","o","X","o","o","X","o"];
+function bars(){var out='<svg viewBox="0 0 640 360" role="img" aria-label="Bars on a common baseline">',x0=110,sc=(520)/30;
+ [0,10,20,30].forEach(function(t){out+='<line x1="'+(x0+t*sc)+'" x2="'+(x0+t*sc)+'" y1="20" y2="320" stroke="'+css("--grid")+'"/><text class="mut" x="'+(x0+t*sc)+'" y="14" text-anchor="middle">'+t+'%</text>'});
+ out+='<line x1="'+(x0+12.5*sc)+'" x2="'+(x0+12.5*sc)+'" y1="20" y2="320" stroke="'+css("--muted")+'" stroke-dasharray="3 3"/>';
+ VAL.forEach(function(v,i){var y=26+i*24.5;out+='<text x="100" y="'+(y+12)+'" text-anchor="end">'+NAMES[i]+'</text><rect x="'+x0+'" y="'+y+'" width="'+(v*sc)+'" height="18" rx="2" fill="'+(GRP[i]==="X"?RED:PINK)+'"/>'});
+ return out+'<text class="mut" x="'+(x0+12.5*sc)+'" y="340" text-anchor="middle">Average 12.5%</text></svg>'}
+function spikes(){var out='<svg viewBox="0 0 640 360" role="img" aria-label="Spike map with overlaps">';
+ out+='<rect x="10" y="10" width="620" height="320" rx="8" fill="'+css("--putty")+'" fill-opacity=".5"/>';
+ var P=[[120,120],[180,200],[270,90],[330,240],[420,170],[432,176],[444,170],[456,182],[520,100],[560,230],[220,260],[360,120]];
+ VAL.forEach(function(v,i){var p=P[i],h=v*7,w=12;
+  out+='<path d="M'+(p[0]-w/2)+','+p[1]+'L'+p[0]+','+(p[1]-h)+'L'+(p[0]+w/2)+','+p[1]+'Z" fill="'+(GRP[i]==="X"?RED:PINK)+'" fill-opacity=".85" stroke="'+css("--bg")+'" stroke-width=".5"/>';
+  out+='<text x="'+(p[0]+8)+'" y="'+(p[1]-h+8)+'" style="font-size:10px">'+NAMES[i].replace("Metro ","")+'</text>'});
+ out+='<text class="mut" x="20" y="350" >Invented positions. Spikes stand on different baselines; the cluster in the middle overlaps.</text>';
+ return out+'</svg>'}
+document.getElementById("met").innerHTML=card("Spike map",'<span class="tag drop">dropped</span> Overlap, no shared baseline.',spikes())+card("Bars on a shared scale",'<span class="tag rec">current</span> Length reads fast; one focus color.',bars());
+
+/* trend */
+var N=94,K=[[0,14],[12,12],[24,5.5],[36,2.5],[60,2.5],[72,4],[84,8],[93,10]];
+function interp(i){for(var k=1;k<K.length;k++){if(i<=K[k][0]){var a=K[k-1],b=K[k],t=(i-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}}return K[K.length-1][1]}
+var A=[],B=[];for(var i=0;i<N;i++){var w=Math.sin(i/3)*.35;A.push(Math.max(.4,interp(i)+w));B.push(Math.max(.8,(interp(i)+w)*1.8))}
+function monthLabel(i){var y=1+Math.floor(i/12),m=i%12;return "Month "+(m+1)+", year "+y}
+var W=640,H=300,L=44,R=36,T=20,Bm=36,x=function(i){return L+(W-L-R)*i/(N-1)},y=function(v){return T+(H-T-Bm)*(1-v/25)};
+function path(S){return S.map(function(v,i){return (i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)}).join("")}
+var tw=document.getElementById("trendWrap");
+tw.innerHTML='<div class="legend"><span><b style="background:'+RED+'"></b>Series one</span><span><b style="background:'+DARK+'"></b>Series two (adjusted)</span></div><svg id="tsvg" viewBox="0 0 '+W+' '+H+'" role="img" tabindex="0" aria-label="Invented trend, use arrow keys to read values">'+
+ [0,5,10,15,20,25].map(function(t){return '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(t)+'" y2="'+y(t)+'" stroke="'+css("--grid")+'"/><text class="mut" x="'+(L-6)+'" y="'+(y(t)+4)+'" text-anchor="end">'+t+'%</text>'}).join("")+
+ [0,12,24,36,48,60,72,84].map(function(i){return '<text class="mut" x="'+x(i)+'" y="'+(H-12)+'" text-anchor="middle">'+("Y"+(1+i/12))+'</text>'}).join("")+
+ '<path d="'+path(B)+'" fill="none" stroke="'+DARK+'" stroke-width="2.5"/><path d="'+path(A)+'" fill="none" stroke="'+RED+'" stroke-width="2.5"/>'+
+ '<circle cx="'+x(N-1)+'" cy="'+y(A[N-1])+'" r="4" fill="var(--bg)" stroke="'+RED+'" stroke-width="2"/><circle cx="'+x(N-1)+'" cy="'+y(B[N-1])+'" r="4" fill="var(--bg)" stroke="'+DARK+'" stroke-width="2"/>'+
+ '<text x="'+(x(N-1))+'" y="'+(y(A[N-1])-10)+'" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">'+fmt(A[N-1])+'</text><text x="'+(x(N-1))+'" y="'+(y(B[N-1])-10)+'" text-anchor="end" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">'+fmt(B[N-1])+'</text>'+
+ '<g id="hov" style="display:none"><line id="rule" y1="'+T+'" y2="'+(H-Bm)+'" stroke="'+css("--muted")+'"/><circle id="d1" r="4.5" fill="'+RED+'"/><circle id="d2" r="4.5" fill="'+DARK+'"/><text id="tt" y="12" text-anchor="middle" class="mut"></text><text id="v1" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"></text><text id="v2" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px"></text></g></svg>';
+var ts=document.getElementById("tsvg"),hov=document.getElementById("hov"),cur=N-1;
+function show(i){i=Math.max(0,Math.min(N-1,i));cur=i;hov.style.display="";var r=document.getElementById("rule");r.setAttribute("x1",x(i));r.setAttribute("x2",x(i));
+ var d1=document.getElementById("d1"),d2=document.getElementById("d2");d1.setAttribute("cx",x(i));d1.setAttribute("cy",y(A[i]));d2.setAttribute("cx",x(i));d2.setAttribute("cy",y(B[i]));
+ var tt=document.getElementById("tt");tt.setAttribute("x",Math.max(60,Math.min(W-60,x(i))));tt.textContent=monthLabel(i);
+ var v1=document.getElementById("v1"),v2=document.getElementById("v2");v1.setAttribute("x",x(i)+8);v1.setAttribute("y",y(A[i])-8);v1.textContent=fmt(A[i]);v2.setAttribute("x",x(i)+8);v2.setAttribute("y",y(B[i])-8);v2.textContent=fmt(B[i])}
+function ptr(e){var rc=ts.getBoundingClientRect(),px=(e.clientX-rc.left)/rc.width*W;show(Math.round((px-L)/(W-L-R)*(N-1)))}
+ts.addEventListener("pointermove",ptr);ts.addEventListener("pointerdown",ptr);ts.addEventListener("pointerleave",function(){hov.style.display="none"});
+ts.addEventListener("keydown",function(e){if(e.key==="ArrowLeft"){show(cur-1);e.preventDefault()}if(e.key==="ArrowRight"){show(cur+1);e.preventDefault()}});
+
+/* copy buttons */
+document.querySelectorAll("pre button").forEach(function(b){b.addEventListener("click",function(){var t=b.parentNode.querySelector("code").textContent;if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1200)}).catch(function(){})}})});
+})();
+</script></body></html>
