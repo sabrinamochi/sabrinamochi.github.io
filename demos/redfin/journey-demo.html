@@ -45,53 +45,134 @@
 </div>
 <script>
 (function () {
+  /* One clock drives everything. The train rides the track (rotated to it), eases out
+     of each station and into the next, and waits a moment there. The line fills in
+     behind it, the progress bar follows it continuously, and the stop name and
+     numbers change when it arrives, not when it leaves. */
   var svg = document.getElementById("svg");
   var D = "M90,30 L90,120 L150,175 L150,235 L260,270 L430,270 L520,330 L560,370";
-  // name, position along line (0–1), rank, price, % above list, label below?
-  var STOPS = [["Stop A",0,5,"$410K",31],["Stop B",.13,3,"$365K",44],["Stop C",.2,7,"$290K",22],["Stop D",.27,1,"$520K",58],["Stop E",.52,4,"$440K",36,"b"],["Stop F",.78,2,"$480K",49,"b"],["Stop G",1,6,"$330K",27]];
-  var step = 0, cur = 0, timer = 0, raf = 0, mode = "geo";
+  // name, position along line (0–1), price ($K), % above list, label below?
+  var STOPS = [["Stop A",0,410,31],["Stop B",.13,365,44],["Stop C",.2,290,22],["Stop D",.27,520,58],["Stop E",.52,440,36,"b"],["Stop F",.78,480,49,"b"],["Stop G",1,330,27]];
+  var N = STOPS.length, X0 = 40, X1 = 600;
   var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  svg.innerHTML = '<path id="p" d="' + D + '" fill="none" stroke="var(--pink)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><g id="stops"></g><g id="bar"></g>' +
-    '<g id="train"><rect x="-15" y="-9" width="30" height="18" rx="4" fill="var(--red)" stroke="#fff" stroke-width="2"/><rect x="-10" y="-4" width="6" height="6" fill="#fff"/><rect x="-2" y="-4" width="6" height="6" fill="#fff"/><rect x="6" y="-4" width="5" height="6" fill="#fff"/></g>';
-  var path = svg.querySelector("#p"), L = path.getTotalLength(), stopsG = svg.querySelector("#stops"), bar = svg.querySelector("#bar"), train = svg.querySelector("#train");
-  function order() { return mode === "rank" ? STOPS.slice().sort(function (a, b) { return a[2] - b[2]; }) : STOPS; }
-  function draw() {
-    var s = order()[step], o = "";
-    STOPS.forEach(function (t, i) {
-      var p = path.getPointAtLength(t[1] * L), right = i % 2 === 0, below = t[5] === "b", on = t === s;
-      o += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (on ? 7 : 5.5) + '" fill="' + (on ? "var(--red)" : "#fff") + '" stroke="var(--red)" stroke-width="2.5"/>' +
-        '<text x="' + (below ? p.x : p.x + (right ? 14 : -14)) + '" y="' + (below ? p.y + 24 : p.y + 4) + '" text-anchor="' + (below ? "middle" : (right ? "start" : "end")) + '"' + (on ? ' style="font-weight:700"' : "") + '>' + t[0] + '</text>';
-    });
-    stopsG.innerHTML = o;
-    var ord = order(), b = '<line x1="40" x2="600" y1="388" y2="388" stroke="var(--pink)" stroke-width="3"/>';
-    ord.forEach(function (t, i) { var x = 40 + 560 * i / (ord.length - 1); b += '<circle cx="' + x + '" cy="388" r="' + (i === step ? 7 : 4.5) + '" fill="' + (i <= step ? "var(--red)" : "#fff") + '" stroke="var(--red)" stroke-width="2"/>'; });
-    bar.innerHTML = b;
-    document.getElementById("name").textContent = s[0];
-    document.getElementById("price").textContent = s[3];
-    document.getElementById("above").textContent = s[4] + "%";
-  }
-  function place() { var p = path.getPointAtLength(cur); train.setAttribute("transform", "translate(" + p.x + "," + (p.y - 16) + ")"); }
-  function moveTo(target) {
-    cancelAnimationFrame(raf);
-    if (still) { cur = target; place(); return; }
-    var from = cur, t0 = performance.now(), ms = 400 + Math.abs(target - from) / L * 1400;
-    (function f(now) { var t = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - t, 3); cur = from + (target - from) * e; place(); if (t < 1) raf = requestAnimationFrame(f); })(t0);
-  }
-  function go(i) { step = Math.max(0, Math.min(STOPS.length - 1, i)); moveTo(order()[step][1] * L); draw(); }
-  var pb = document.getElementById("play");
-  function stop() { clearInterval(timer); timer = 0; pb.textContent = "Play journey"; }
-  document.getElementById("next").addEventListener("click", function () { stop(); go(step + 1); });
-  document.getElementById("back").addEventListener("click", function () { stop(); go(step - 1); });
-  pb.addEventListener("click", function () {
-    if (timer) { stop(); return; }
-    pb.textContent = "Pause";
-    if (step >= STOPS.length - 1) go(0);
-    timer = setInterval(function () { if (step >= STOPS.length - 1) { stop(); return; } go(step + 1); }, 1800);
+  var NS = "http://www.w3.org/2000/svg";
+  svg.innerHTML =
+    '<path id="p" d="' + D + '" fill="none" stroke="var(--pink)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<path id="done" d="' + D + '" fill="none" stroke="var(--red)" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<g id="stops"></g>' +
+    '<g id="bar"><line x1="' + X0 + '" x2="' + X1 + '" y1="388" y2="388" stroke="var(--pink)" stroke-width="3"/><line id="barfill" x1="' + X0 + '" x2="' + X0 + '" y1="388" y2="388" stroke="var(--red)" stroke-width="3"/></g>' +
+    '<g id="train"><g id="car"><rect x="-15" y="-9" width="30" height="18" rx="4" fill="var(--red)" stroke="#fff" stroke-width="2"/><rect x="-10" y="-4" width="6" height="6" fill="#fff"/><rect x="-2" y="-4" width="6" height="6" fill="#fff"/><rect x="6" y="-4" width="5" height="6" fill="#fff"/></g></g>';
+  var path = svg.querySelector("#p"), L = path.getTotalLength(), done = svg.querySelector("#done");
+  var stopsG = svg.querySelector("#stops"), bar = svg.querySelector("#bar"), barfill = svg.querySelector("#barfill"), train = svg.querySelector("#train"), car = svg.querySelector("#car");
+  done.style.strokeDasharray = L + " " + L;
+  var AT = STOPS.map(function (t) { return t[1] * L; });
+
+  // Build the stops and bar dots once; later only their attributes change.
+  var dots = [], labels = [], marks = [];
+  STOPS.forEach(function (t, i) {
+    var p = path.getPointAtLength(AT[i]), right = i % 2 === 0, below = t[4] === "b";
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", p.x); c.setAttribute("cy", p.y); c.setAttribute("stroke", "var(--red)"); c.setAttribute("stroke-width", "2.5");
+    c.style.transition = "r .3s ease, fill .3s ease";
+    var tx = document.createElementNS(NS, "text");
+    tx.setAttribute("x", below ? p.x : p.x + (right ? 14 : -14)); tx.setAttribute("y", below ? p.y + 24 : p.y + 4);
+    tx.setAttribute("text-anchor", below ? "middle" : (right ? "start" : "end")); tx.textContent = t[0];
+    stopsG.append(c, tx); dots.push(c); labels.push(tx);
+    var m = document.createElementNS(NS, "circle");
+    m.setAttribute("cx", X0 + (X1 - X0) * i / (N - 1)); m.setAttribute("cy", 388); m.setAttribute("stroke", "var(--red)"); m.setAttribute("stroke-width", "2");
+    m.style.transition = "r .3s ease, fill .3s ease";
+    bar.append(m); marks.push(m);
   });
-  place(); draw();
+
+  var cur = 0, at = 0, angle = 0;
+  // Fractional stop index for a distance along the line (drives the bar).
+  function frac(d) {
+    for (var i = 0; i < N - 1; i++) if (d <= AT[i + 1]) return i + (d - AT[i]) / (AT[i + 1] - AT[i] || 1);
+    return N - 1;
+  }
+  function tangent(d) {
+    var a = path.getPointAtLength(Math.max(0, d - 10)), b = path.getPointAtLength(Math.min(L, d + 10));
+    return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  }
+  function place(smoothTurn) {
+    var p = path.getPointAtLength(cur), want = tangent(cur);
+    // the car reads left to right: keep it upright-ish by flipping when it heads left
+    var diff = ((want - angle + 540) % 360) - 180;
+    angle = smoothTurn ? angle + diff * 0.25 : want;
+    var a = angle, flip = Math.cos(a * Math.PI / 180) < -0.01;
+    train.setAttribute("transform", "translate(" + p.x.toFixed(2) + "," + p.y.toFixed(2) + ")");
+    car.setAttribute("transform", "rotate(" + (flip ? a - 180 : a).toFixed(2) + ")");
+    done.style.strokeDashoffset = (L - cur).toFixed(2);
+    barfill.setAttribute("x2", (X0 + (X1 - X0) * frac(cur) / (N - 1)).toFixed(2));
+    var f = frac(cur);
+    marks.forEach(function (m, i) { m.setAttribute("fill", i <= f + 0.001 ? "var(--red)" : "#fff"); });
+  }
+  function mark(i) {
+    dots.forEach(function (c, k) { c.setAttribute("r", k === i ? 7 : 5.5); c.setAttribute("fill", k === i || AT[k] < cur - 0.5 ? "var(--red)" : "#fff"); });
+    labels.forEach(function (t, k) { t.style.fontWeight = k === i ? "700" : "400"; });
+    marks.forEach(function (m, k) { m.setAttribute("r", k === i ? 7 : 4.5); });
+  }
+
+  // Stop name and numbers: set on arrival, numbers counting to the new value.
+  var nameEl = document.getElementById("name"), priceEl = document.getElementById("price"), aboveEl = document.getElementById("above");
+  var shown = { price: STOPS[0][2], above: STOPS[0][3] }, numRaf = 0;
+  function writeNums(pr, ab) { priceEl.textContent = "$" + Math.round(pr) + "K"; aboveEl.textContent = Math.round(ab) + "%"; }
+  function arrive(i) {
+    at = i; mark(i);
+    nameEl.textContent = STOPS[i][0];
+    var from = { price: shown.price, above: shown.above }, to = { price: STOPS[i][2], above: STOPS[i][3] };
+    cancelAnimationFrame(numRaf);
+    if (still) { shown = to; writeNums(to.price, to.above); return; }
+    var t0 = performance.now();
+    (function f(now) {
+      var t = Math.min(1, (now - t0) / 450), e = 1 - Math.pow(1 - t, 3);
+      shown = { price: from.price + (to.price - from.price) * e, above: from.above + (to.above - from.above) * e };
+      writeNums(shown.price, shown.above);
+      if (t < 1) numRaf = requestAnimationFrame(f);
+    })(t0);
+  }
+
+  // Motion: one leg at a time, eased in and out, length-based duration.
+  var raf = 0, leg = null, playing = false, wait = 0;
+  var ease = function (t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+  function ride(i, onArrive) {
+    cancelAnimationFrame(raf); clearTimeout(wait);
+    i = Math.max(0, Math.min(N - 1, i));
+    var from = cur, to = AT[i];
+    if (still || from === to) { cur = to; place(false); arrive(i); onArrive && onArrive(); return; }
+    mark(-1); // between stations nothing is "current"
+    var ms = 650 + Math.abs(to - from) / L * 3000, t0 = performance.now();
+    leg = { i: i };
+    (function f(now) {
+      var t = Math.min(1, (now - t0) / ms);
+      cur = from + (to - from) * ease(t); place(true);
+      if (t < 1) { raf = requestAnimationFrame(f); return; }
+      leg = null; place(false); arrive(i); onArrive && onArrive();
+    })(t0);
+  }
+  var pb = document.getElementById("play");
+  function pause() { playing = false; clearTimeout(wait); pb.textContent = "Play journey"; }
+  function tick() {
+    if (!playing) return;
+    if (at >= N - 1) { pause(); return; }
+    ride(at + 1, function () { if (playing) wait = setTimeout(tick, 700); });
+  }
+  pb.addEventListener("click", function () {
+    if (playing) { pause(); return; }
+    playing = true; pb.textContent = "Pause";
+    if (at >= N - 1 && !leg) ride(0, function () { wait = setTimeout(tick, 500); });
+    else if (leg) ride(leg.i, function () { if (playing) wait = setTimeout(tick, 700); });
+    else tick();
+  });
+  document.getElementById("next").addEventListener("click", function () { pause(); ride((leg ? leg.i : at) + 1); });
+  document.getElementById("back").addEventListener("click", function () { pause(); ride(leg ? (leg.i > at ? at : leg.i - 1) : at - 1); });
+
+  place(false); arrive(0);
   // Report height to the host page, like the published charts do
-  function report() { parent.postMessage({ type: "viz-height", id: "journey-demo", height: document.documentElement.scrollHeight }, "*"); }
-  new ResizeObserver(report).observe(document.body); report();
+  // Measure the content, not the document: scrollHeight never drops below the frame's own height.
+  var wrap = document.querySelector(".wrap");
+  function report() { parent.postMessage({ type: "viz-height", id: "journey-demo", height: Math.ceil(wrap.getBoundingClientRect().height) }, "*"); }
+  new ResizeObserver(report).observe(wrap); report();
 })();
 </script>
 </body>
